@@ -68,18 +68,37 @@ function CreateTrip() {
     SaveAiTrip(result?.response?.text());
   } 
 
-  const SaveAiTrip=async(TripData) => {
+  const SaveAiTrip = async (TripData) => {
     setLoading(true);
-    const user=JSON.parse(localStorage.getItem("user"));
-    const docId=Date.now().toString();
+    const user = JSON.parse(localStorage.getItem("user"));
+    const docId = Date.now().toString();
+
+    // Clean the AI response before parsing — Gemini sometimes wraps JSON
+    // in markdown fences or adds extra text around it.
+    let cleanedData = TripData;
+    cleanedData = cleanedData.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+    const jsonStart = cleanedData.indexOf('{');
+    const jsonEnd = cleanedData.lastIndexOf('}');
+    cleanedData = cleanedData.substring(jsonStart, jsonEnd + 1);
+
+    let parsedTripData;
+    try {
+      parsedTripData = JSON.parse(cleanedData);
+    } catch (error) {
+      console.error("Failed to parse trip data:", error, cleanedData);
+      toast("Something went wrong generating your trip. Please try again.");
+      setLoading(false);
+      return;
+    }
+
     await setDoc(doc(db, "AiTrips", docId), {
-      userSelection:formData,
-      tripData:JSON.parse(TripData),
-      userEmail:user?.email,
-      id:docId
+      userSelection: formData,
+      tripData: parsedTripData,
+      userEmail: user?.email,
+      id: docId
     });
     setLoading(false);
-    navigate('/view-trip/'+docId);
+    navigate('/view-trip/' + docId);
   }
 
   const GetUserProfile=(tokenInfo)=>{
