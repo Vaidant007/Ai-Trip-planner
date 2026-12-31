@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react"
-import GooglePlacesAutocomplete from "react-google-places-autocomplete"
+import PlaceInput from "../components/custom/PlaceInput";
 import { Input } from "@/components/ui/input"
 import { AI_PROMPT, SelectBudgetOptions,SelectTravelList } from "@/constants/options"
 import { Button } from "@/components/ui/button"
@@ -124,13 +124,12 @@ function CreateTrip() {
       <div className="mt-20 flex flex-col gap-10 ">
        <div className="mb-5">
         <label className="text-xl mb-3 font-medium">What is destination of choice?</label>
-          <GooglePlacesAutocomplete
-          apiKey={import.meta.env.VITE_GOOGLE_PLACE_API_KEY}
-          selectProps={{
-            place,
-            onChange:(v)=>{setPlace(v); handleInputChange('location',v.label)}
-          }}
-        />
+         <PlaceInput
+  onSelect={(v) => {
+    setPlace(v);
+    handleInputChange('location', v.label);
+  }}
+/>
        </div>
 
         <div className="mb-5">
