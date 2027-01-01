@@ -7,6 +7,7 @@ import InfoSection from '../components/InfoSection';
 import Hotels from '../components/Hotels';
 import TripPlace from '../components/TripPlace';
 import Footer from '../components/Footer';
+import Restaurants from '../components/Restaurants'
 
 function ViewTrip() {
     const {tripId} = useParams();
@@ -30,6 +31,7 @@ function ViewTrip() {
     <div className='p-12 md:px-25 lg:px-44 xl:px:56'>
         <InfoSection trip={trip}/>
         <Hotels trip={trip}/>
+        <Restaurants trip={trip} />
         <TripPlace trip={trip}/>
         <Footer trip={trip}/>
     </div>

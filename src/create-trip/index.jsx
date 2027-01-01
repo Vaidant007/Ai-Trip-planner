@@ -22,15 +22,18 @@ import { useNavigate } from "react-router-dom"
 
 const MAX_DAYS = 5;
 
+// Reads the JSON from the AI reply, even if it has extra text around it
+const parseTrip = (text) =>
+  JSON.parse(text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1));
+
 function CreateTrip() {
-  const [place, setPlace] = useState();
-  const [formData, setFromData] = useState({});
+  const [formData, setFormData] = useState({});
   const [openDialog, setOpenDialog] = useState(false);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
   const handleInputChange = (name, value) => {
-    setFromData((prev) => ({ ...prev, [name]: value }))
+    setFormData((prev) => ({ ...prev, [name]: value }))
   }
 
   useEffect(() => {
@@ -63,15 +66,29 @@ function CreateTrip() {
 
     toast("Generating Response.");
     setLoading(true);
+
     const FINAL_PROMPT = AI_PROMPT
-      .replace('{location}', formData.location)
-      .replace('{totalDays}', days)
-      .replace('{traveler}', formData.traveler)
-      .replace('{budget}', formData.budget)
+      .replaceAll('{location}', formData.location)
+      .replaceAll('{totalDays}', days)
+      .replaceAll('{traveler}', formData.traveler)
+      .replaceAll('{budget}', formData.budget)
+      + ` IMPORTANT: The "itinerary" array must contain exactly ${days} day objects, with "day" numbered 1 to ${days}. Use the same JSON keys as the earlier example, but ignore its number of days.`
+            + ` Also include a top-level "restaurantOptions" array with 4 well-known, real restaurants in ${formData.location} that suit the budget. Each object needs "restaurantName", "address", "cuisine", "famousDish", "priceRange" and "rating".`
 
     try {
-      const result = await chatSession.sendMessage(FINAL_PROMPT);
-      await SaveAiTrip(result?.response?.text());
+      let tripData;
+      // Try twice in case the AI returns fewer days than asked
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const result = await chatSession.sendMessage(FINAL_PROMPT);
+        tripData = parseTrip(result.response.text());
+        if (tripData?.itinerary?.length === days) break;
+      }
+      if (tripData?.itinerary?.length !== days) {
+        console.warn("Unexpected itinerary:", tripData);
+        toast(`Could not create all ${days} days. Please try again.`);
+        return;
+      }
+      await SaveAiTrip(tripData);
     } catch (error) {
       console.error(error);
       toast("Could not generate your trip. Please try again in a minute.");
@@ -80,21 +97,13 @@ function CreateTrip() {
     }
   }
 
-  const SaveAiTrip = async (TripData) => {
+  const SaveAiTrip = async (tripData) => {
     const user = JSON.parse(localStorage.getItem("user"));
     const docId = Date.now().toString();
 
-    // Remove markdown fences or extra text around the JSON
-    let cleanedData = TripData.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-    const jsonStart = cleanedData.indexOf('{');
-    const jsonEnd = cleanedData.lastIndexOf('}');
-    cleanedData = cleanedData.substring(jsonStart, jsonEnd + 1);
-
-    const parsedTripData = JSON.parse(cleanedData);
-
     await setDoc(doc(db, "AiTrips", docId), {
       userSelection: formData,
-      tripData: parsedTripData,
+      tripData,
       userEmail: user?.email,
       id: docId
     });
@@ -127,12 +136,7 @@ function CreateTrip() {
       <div className="mt-20 flex flex-col gap-10">
         <div className="mb-5">
           <label className="text-xl mb-3 font-medium">What is destination of choice?</label>
-          <PlaceInput
-            onSelect={(v) => {
-              setPlace(v);
-              handleInputChange('location', v.label);
-            }}
-          />
+          <PlaceInput onSelect={(v) => handleInputChange('location', v.label)} />
         </div>
 
         <div className="mb-5">
